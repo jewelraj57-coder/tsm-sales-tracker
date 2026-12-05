@@ -448,12 +448,15 @@ def effective_month_rows(df_month, sr_slot):
 def build_excel_bytes(sheets_dict):
     """একাধিক DataFrame থেকে ডাউনলোডযোগ্য .xlsx ফাইল তৈরি করে।"""
     buf = io.BytesIO()
-    with pd.ExcelWriter(buf, engine="openpyxl") as writer:
-        for sheet_name, df in sheets_dict.items():
-            clean_df = df.drop(columns=["Dt"], errors="ignore")
-            clean_df.to_excel(writer, sheet_name=sheet_name[:31], index=False)
-    buf.seek(0)
-    return buf.getvalue()
+    try:
+        with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+            for sheet_name, df in sheets_dict.items():
+                clean_df = df.drop(columns=["Dt"], errors="ignore")
+                clean_df.to_excel(writer, sheet_name=sheet_name[:31], index=False)
+        buf.seek(0)
+        return buf.getvalue()
+    except ImportError:
+        return None
 
 
 try:
@@ -673,12 +676,15 @@ if mode == "SR এন্ট্রি ও আমার রিপোর্ট":
             f"{sr_slot}_Summary": summary_df[summary_df["SR_Slot"] == sr_slot],
             f"{sr_slot}_Entries": my_logs,
         })
-        st.download_button(
-            label="📥 আমার রিপোর্ট Excel (.xlsx) ডাউনলোড করুন",
-            data=excel_my,
-            file_name=f"{sr_slot}_Sales_Report_{sel_date_str}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        )
+        if excel_my is not None:
+            st.download_button(
+                label="📥 আমার রিপোর্ট Excel (.xlsx) ডাউনলোড করুন",
+                data=excel_my,
+                file_name=f"{sr_slot}_Sales_Report_{sel_date_str}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        else:
+            st.warning("Excel (.xlsx) ডাউনলোডের জন্য `requirements.txt`-এ `openpyxl` যুক্ত করুন।")
 
 
 # ==============================================================================
@@ -799,12 +805,15 @@ else:
         "Monthly_Targets": targets_df,
         "All_Sales_Entries": sales_df,
     })
-    st.download_button(
-        label="📥 সম্পূর্ণ টিম রিপোর্ট Excel (.xlsx) ডাউনলোড করুন",
-        data=excel_all,
-        file_name=f"TSM_All_SR_Report_{sel_date_str}.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    )
+    if excel_all is not None:
+        st.download_button(
+            label="📥 সম্পূর্ণ টিম রিপোর্ট Excel (.xlsx) ডাউনলোড করুন",
+            data=excel_all,
+            file_name=f"TSM_All_SR_Report_{sel_date_str}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+    else:
+        st.warning("Excel (.xlsx) ডাউনলোডের জন্য `requirements.txt`-এ `openpyxl` যুক্ত করুন।")
 
     st.markdown('<div class="section-heading">🗂️ সব এন্ট্রি লগ</div>', unsafe_allow_html=True)
     if sales_df.empty:
