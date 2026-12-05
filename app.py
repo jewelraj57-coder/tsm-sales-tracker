@@ -9,9 +9,9 @@ from google.oauth2.service_account import Credentials
 st.set_page_config(page_title="ফ্রেশ সেলস ও টার্গেট ট্র্যাকার", page_icon="📊", layout="wide")
 
 # --- কাস্টম CSS (কম্প্যাক্ট ইনপুট বক্স ও আকর্ষণীয় টেবিল ডিজাইনের জন্য) ---
-st.markdown("""
+st.markdown(
+    """
 <style>
-    /* ইনপুট বক্স ও বাটন কম্প্যাক্ট করা */
     .stNumberInput input, .stTextInput input, .stSelectbox div[data-baseweb="select"] {
         padding-top: 4px !important;
         padding-bottom: 4px !important;
@@ -24,7 +24,6 @@ st.markdown("""
         border-radius: 10px;
         box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     }
-    /* কাস্টম ড্যাশবোর্ড টেবিল */
     .table-wrapper {
         width: 100%;
         overflow-x: auto;
@@ -124,7 +123,9 @@ st.markdown("""
         font-weight: 700;
     }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
 LOCAL_BACKUP_FILE = "sales_data.json"
 
@@ -147,20 +148,22 @@ DEFAULT_DATA = {
         "মোয়াজ্জেম": {"pen": 750, "stationery": 550, "khata": 0.09},
         "মামুন": {"pen": 680, "stationery": 500, "khata": 0.08},
     },
-    "records": []
+    "records": [],
 }
+
 
 def get_gsheet_client():
     if "gcp_service_account" not in st.secrets or "sheet_url" not in st.secrets:
         return None, None
     scopes = [
         "https://www.googleapis.com/auth/spreadsheets",
-        "https://www.googleapis.com/auth/drive"
+        "https://www.googleapis.com/auth/drive",
     ]
     creds = Credentials.from_service_account_info(st.secrets["gcp_service_account"], scopes=scopes)
     client = gspread.authorize(creds)
     spreadsheet = client.open_by_url(st.secrets["sheet_url"])
     return client, spreadsheet
+
 
 def ensure_sr_keys(d):
     default_m = {"pen": 15000, "stationery": 10000, "khata": 2.0}
@@ -174,6 +177,7 @@ def ensure_sr_keys(d):
         if sr not in d["daily_targets"]:
             d["daily_targets"][sr] = default_d.copy()
     return d
+
 
 def load_data():
     try:
@@ -194,6 +198,7 @@ def load_data():
             return ensure_sr_keys(json.load(f))
     return ensure_sr_keys(DEFAULT_DATA.copy())
 
+
 def save_data(d):
     ensure_sr_keys(d)
     with open(LOCAL_BACKUP_FILE, "w", encoding="utf-8") as f:
@@ -210,14 +215,17 @@ def save_data(d):
     except Exception as e:
         st.error(f"Google Sheets-এ সেভ করতে সমস্যা হয়েছে: {e}")
 
+
 if "data" not in st.session_state:
     st.session_state.data = load_data()
 
 data = st.session_state.data
 rates = data["rates"]
 
+
 def calc_taka(pen, stat, khata):
     return (pen * rates["pen"]) + (stat * rates["stationery"]) + (khata * rates["khata"])
+
 
 def add_sr(sr_name):
     sr_name = sr_name.strip()
@@ -229,6 +237,7 @@ def add_sr(sr_name):
     ensure_sr_keys(data)
     save_data(data)
     return True, f"নতুন এসআর '{sr_name}' সফলভাবে যোগ করা হয়েছে!"
+
 
 def replace_or_delete_sr(old_name, new_name):
     new_name = new_name.strip()
@@ -257,6 +266,7 @@ def replace_or_delete_sr(old_name, new_name):
     save_data(data)
     return True, f"'{old_name}'-এর জায়গায় '{new_name}' বসানো হয়েছে এবং {merged_count}টি পুরনো রেকর্ড '{new_name}'-এর সাথে যুক্ত হয়েছে!"
 
+
 def pct_badge(pct):
     if pct >= 80:
         cls = "badge-good"
@@ -266,6 +276,7 @@ def pct_badge(pct):
         cls = "badge-low"
     return f'<span class="{cls}">{pct:.1f}%</span>'
 
+
 # --- সাইডবার ---
 with st.sidebar:
     st.header("⚙️ সেটিংস ও কাস্টমাইজেশন")
@@ -274,7 +285,7 @@ with st.sidebar:
         sr_mode = st.radio(
             "অপশন নির্বাচন করুন",
             ["🔄 ডিলিট করে নতুন এসআর বসান (রেকর্ড যুক্ত হবে)", "➕ নতুন এসআর অ্যাড করুন"],
-            horizontal=False
+            horizontal=False,
         )
 
         if sr_mode.startswith("🔄"):
@@ -283,7 +294,7 @@ with st.sidebar:
                 "তার জায়গায় যে নতুন এসআর-এর নাম বসবে",
                 value="",
                 placeholder="নতুন এসআর-এর নাম লিখুন",
-                key="replace_new_sr"
+                key="replace_new_sr",
             )
             st.caption("ℹ️ পুরনো এসআর-এর আগের সব অর্ডার, সেলস ও মেমো তথ্য নতুন এসআর-এর নামের সাথে যুক্ত হয়ে যাবে।")
             if st.button("✅ ডিলিট ও নতুন এসআর সেট করুন", key="btn_replace_sr", type="primary"):
@@ -363,7 +374,7 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "✍️ অর্ডার ও সেলস এন্ট্রি",
     "👤 একক এসআর রিপোর্ট কার্ড",
     "📲 দুপুর ও বিকেলের সামারি",
-    "🗂️ বিগত ৬ মাসের রেকর্ড"
+    "🗂️ বিগত ৬ মাসের রেকর্ড",
 ])
 
 with tab1:
@@ -383,19 +394,17 @@ with tab1:
     total_grand_tk = 0
 
     for sr in data["srs"]:
-        # মাসিক হিসাব
         m_recs = [r for r in data["records"] if r["sr"] == sr and r["date"].startswith(selected_month) and r["type"] == "sales"]
         m_sales_tk = calc_taka(
             sum(r["pen"] for r in m_recs),
             sum(r["stationery"] for r in m_recs),
-            sum(r["khata"] for r in m_recs)
+            sum(r["khata"] for r in m_recs),
         )
         mt = data["monthly_targets"][sr]
         m_target_tk = calc_taka(mt["pen"], mt["stationery"], mt["khata"])
         m_shortfall_tk = max(0, m_target_tk - m_sales_tk)
         m_ach_pct = (m_sales_tk / m_target_tk * 100) if m_target_tk > 0 else 0
 
-        # দৈনিক হিসাব
         d_sales_recs = [r for r in data["records"] if r["sr"] == sr and r["date"] == date_str and r["type"] == "sales"]
         d_order_recs = [r for r in data["records"] if r["sr"] == sr and r["date"] == date_str and r["type"] == "order"]
 
@@ -408,7 +417,6 @@ with tab1:
         d_shortfall_tk = max(0, d_target_tk - d_sales_tk)
         d_ach_pct = (d_sales_tk / d_target_tk * 100) if d_target_tk > 0 else 0
 
-        # মোট টাকার হিসাব (মাসিক সেলস + আজকের পেন্ডিং অর্ডার)
         grand_total_tk = m_sales_tk + d_order_tk
 
         total_m_target_tk += m_target_tk
@@ -421,23 +429,23 @@ with tab1:
         total_d_memos += d_memos
         total_grand_tk += grand_total_tk
 
-        # কলাম ক্রম: এসআর নাম -> দৈনিক টার্গেট -> আজকের অর্ডার -> আজকের সেলস -> আজকের শর্টফল -> আজকের মেমো -> আজকের অর্জন % -> মাসিক টার্গেট -> মাসিক সেলস -> মাসিক শর্টফল -> মাসিক অর্জন % -> মোট টাকা
-        html_rows.append(f"""
-        <tr>
-            <td class="sr-col">{sr}</td>
-            <td>৳ {d_target_tk:,.0f}</td>
-            <td class="order-txt">৳ {d_order_tk:,.0f}</td>
-            <td class="sales-txt">৳ {d_sales_tk:,.0f}</td>
-            <td class="shortfall-txt">৳ {d_shortfall_tk:,.0f}</td>
-            <td style="text-align:center;">{d_memos} টি</td>
-            <td style="text-align:center;">{pct_badge(d_ach_pct)}</td>
-            <td>৳ {m_target_tk:,.0f}</td>
-            <td class="sales-txt">৳ {m_sales_tk:,.0f}</td>
-            <td class="shortfall-txt">৳ {m_shortfall_tk:,.0f}</td>
-            <td style="text-align:center;">{pct_badge(m_ach_pct)}</td>
-            <td class="grand-txt">৳ {grand_total_tk:,.0f}</td>
-        </tr>
-        """)
+        row_str = (
+            f"<tr>"
+            f'<td class="sr-col">{sr}</td>'
+            f"<td>৳ {d_target_tk:,.0f}</td>"
+            f'<td class="order-txt">৳ {d_order_tk:,.0f}</td>'
+            f'<td class="sales-txt">৳ {d_sales_tk:,.0f}</td>'
+            f'<td class="shortfall-txt">৳ {d_shortfall_tk:,.0f}</td>'
+            f'<td style="text-align:center;">{d_memos} টি</td>'
+            f'<td style="text-align:center;">{pct_badge(d_ach_pct)}</td>'
+            f"<td>৳ {m_target_tk:,.0f}</td>"
+            f'<td class="sales-txt">৳ {m_sales_tk:,.0f}</td>'
+            f'<td class="shortfall-txt">৳ {m_shortfall_tk:,.0f}</td>'
+            f'<td style="text-align:center;">{pct_badge(m_ach_pct)}</td>'
+            f'<td class="grand-txt">৳ {grand_total_tk:,.0f}</td>'
+            f"</tr>"
+        )
+        html_rows.append(row_str)
 
         summary_rows.append({
             "এসআর নাম": sr,
@@ -451,7 +459,7 @@ with tab1:
             "মাসিক সেলস (৳)": round(m_sales_tk),
             "মাসিক শর্টফল (৳)": round(m_shortfall_tk),
             "মাসিক অর্জন (%)": f"{m_ach_pct:.1f}%",
-            "মোট টাকার হিসাব (৳)": round(grand_total_tk)
+            "মোট টাকার হিসাব (৳)": round(grand_total_tk),
         })
 
     tot_d_ach = (total_d_sales_tk / total_d_target_tk * 100) if total_d_target_tk > 0 else 0
@@ -463,48 +471,41 @@ with tab1:
     c3.metric("মোট মাসিক শর্টফল", f"৳ {total_m_shortfall_tk:,.0f}", delta_color="inverse")
     c4.metric("আজকের অর্ডার / সেলস", f"৳ {total_d_order_tk:,.0f} / ৳ {total_d_sales_tk:,.0f}", f"মেমো: {total_d_memos} টি")
 
-    # কাস্টম HTML টেবিল রেন্ডার
-    table_html = f"""
-    <div class="table-wrapper">
-        <table class="fresh-table">
-            <thead>
-                <tr>
-                    <th style="text-align:left;">এসআর নাম</th>
-                    <th>দৈনিক টার্গেট</th>
-                    <th>আজকের অর্ডার</th>
-                    <th>আজকের সেলস</th>
-                    <th>আজকের শর্টফল</th>
-                    <th>আজকের মেমো</th>
-                    <th>আজকের অর্জন</th>
-                    <th>মাসিক টার্গেট</th>
-                    <th>মাসিক সেলস</th>
-                    <th>মাসিক শর্টফল</th>
-                    <th>মাসিক অর্জন %</th>
-                    <th>মোট টাকার হিসাব</th>
-                </tr>
-            </thead>
-            <tbody>
-                {''.join(html_rows)}
-            </tbody>
-            <tfoot>
-                <tr>
-                    <td style="text-align:left;">সর্বমোট ({len(data['srs'])} জন)</td>
-                    <td>৳ {total_d_target_tk:,.0f}</td>
-                    <td>৳ {total_d_order_tk:,.0f}</td>
-                    <td>৳ {total_d_sales_tk:,.0f}</td>
-                    <td>৳ {total_d_shortfall_tk:,.0f}</td>
-                    <td style="text-align:center;">{total_d_memos} টি</td>
-                    <td style="text-align:center;">{tot_d_ach:.1f}%</td>
-                    <td>৳ {total_m_target_tk:,.0f}</td>
-                    <td>৳ {total_m_sales_tk:,.0f}</td>
-                    <td>৳ {total_m_shortfall_tk:,.0f}</td>
-                    <td style="text-align:center;">{tot_m_ach:.1f}%</td>
-                    <td>৳ {total_grand_tk:,.0f}</td>
-                </tr>
-            </tfoot>
-        </table>
-    </div>
-    """
+    rows_joined = "".join(html_rows)
+    table_html = (
+        f'<div class="table-wrapper">'
+        f'<table class="fresh-table">'
+        f"<thead><tr>"
+        f'<th style="text-align:left;">এসআর নাম</th>'
+        f"<th>দৈনিক টার্গেট</th>"
+        f"<th>আজকের অর্ডার</th>"
+        f"<th>আজকের সেলস</th>"
+        f"<th>আজকের শর্টফল</th>"
+        f"<th>আজকের মেমো</th>"
+        f"<th>আজকের অর্জন</th>"
+        f"<th>মাসিক টার্গেট</th>"
+        f"<th>মাসিক সেলস</th>"
+        f"<th>মাসিক শর্টফল</th>"
+        f"<th>মাসিক অর্জন %</th>"
+        f"<th>মোট টাকার হিসাব</th>"
+        f"</tr></thead>"
+        f"<tbody>{rows_joined}</tbody>"
+        f"<tfoot><tr>"
+        f'<td style="text-align:left;">সর্বমোট ({len(data["srs"])} জন)</td>'
+        f"<td>৳ {total_d_target_tk:,.0f}</td>"
+        f"<td>৳ {total_d_order_tk:,.0f}</td>"
+        f"<td>৳ {total_d_sales_tk:,.0f}</td>"
+        f"<td>৳ {total_d_shortfall_tk:,.0f}</td>"
+        f'<td style="text-align:center;">{total_d_memos} টি</td>'
+        f'<td style="text-align:center;">{tot_d_ach:.1f}%</td>'
+        f"<td>৳ {total_m_target_tk:,.0f}</td>"
+        f"<td>৳ {total_m_sales_tk:,.0f}</td>"
+        f"<td>৳ {total_m_shortfall_tk:,.0f}</td>"
+        f'<td style="text-align:center;">{tot_m_ach:.1f}%</td>'
+        f"<td>৳ {total_grand_tk:,.0f}</td>"
+        f"</tr></tfoot>"
+        f"</table></div>"
+    )
     st.markdown(table_html, unsafe_allow_html=True)
 
     df_summary = pd.DataFrame(summary_rows)
@@ -540,7 +541,7 @@ with tab2:
                 "pen": e_pen,
                 "stationery": e_stat,
                 "khata": e_khata,
-                "memo": e_memo
+                "memo": e_memo,
             })
             save_data(data)
             st.success(f"{entry_sr}-এর {entry_type} সফলভাবে সেভ হয়েছে!")
@@ -563,7 +564,7 @@ with tab2:
                         "pen": r["pen"],
                         "stationery": r["stationery"],
                         "khata": r["khata"],
-                        "memo": r["memo"]
+                        "memo": r["memo"],
                     })
                 save_data(data)
                 st.success("গতকালের সকল অর্ডার আজকের সেলস হিসেবে যোগ হয়েছে!")
@@ -601,8 +602,8 @@ with tab3:
             "দৈনিক শর্টফল": [
                 max(0, dt["pen"] - d_pen_s),
                 max(0, dt["stationery"] - d_stat_s),
-                round(max(0.0, dt["khata"] - d_khata_s), 3)
-            ]
+                round(max(0.0, dt["khata"] - d_khata_s), 3),
+            ],
         })
         st.table(df_indiv_d)
 
@@ -619,8 +620,8 @@ with tab3:
             "মাসিক শর্টফল": [
                 max(0, mt["pen"] - m_pen_s),
                 max(0, mt["stationery"] - m_stat_s),
-                round(max(0.0, mt["khata"] - m_khata_s), 3)
-            ]
+                round(max(0.0, mt["khata"] - m_khata_s), 3),
+            ],
         })
         st.table(df_indiv_m)
 
