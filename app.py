@@ -12,9 +12,10 @@ LOCAL_BACKUP_FILE = "sales_data.json"
 
 DEFAULT_DATA = {
     "rates": {"pen": 5.0, "stationery": 4.0, "khata": 200000.0},
-    "srs": ["আল-আমিন",  "তাইজুল", "কামরুল", "মোয়াজ্জেম", "মামুন"],
+    "srs": ["আল-আমিন", "নাজমুল", "তাইজুল", "কামরুল", "মোয়াজ্জেম", "মামুন"],
     "monthly_targets": {
         "আল-আমিন": {"pen": 20000, "stationery": 15000, "khata": 2.5},
+        "নাজমুল": {"pen": 18000, "stationery": 12000, "khata": 2.0},
         "তাইজুল": {"pen": 22000, "stationery": 16000, "khata": 3.0},
         "কামরুল": {"pen": 15000, "stationery": 10000, "khata": 1.8},
         "মোয়াজ্জেম": {"pen": 19000, "stationery": 14000, "khata": 2.2},
@@ -22,6 +23,7 @@ DEFAULT_DATA = {
     },
     "daily_targets": {
         "আল-আমিন": {"pen": 800, "stationery": 600, "khata": 0.10},
+        "নাজমুল": {"pen": 700, "stationery": 500, "khata": 0.08},
         "তাইজুল": {"pen": 850, "stationery": 650, "khata": 0.12},
         "কামরুল": {"pen": 600, "stationery": 400, "khata": 0.07},
         "মোয়াজ্জেম": {"pen": 750, "stationery": 550, "khata": 0.09},
@@ -47,6 +49,7 @@ def ensure_sr_keys(d):
     default_d = {"pen": 600, "stationery": 400, "khata": 0.08}
     d.setdefault("monthly_targets", {})
     d.setdefault("daily_targets", {})
+    d.setdefault("records", [])
     for sr in d.get("srs", []):
         if sr not in d["monthly_targets"]:
             d["monthly_targets"][sr] = default_m.copy()
@@ -66,7 +69,7 @@ def load_data():
             except gspread.WorksheetNotFound:
                 pass
     except Exception as e:
-        st.warning(f"Google Sheet থেকে ডেটা লোড করতে সমস্যা হয়েছে, লোকাল/ডিফল্ট ডেটা ব্যবহার করা হচ্ছে: {e}")
+        st.warning(f"Google Sheet থেকে ডেটা লোড করতে সমস্যা হয়েছে: {e}")
 
     if os.path.exists(LOCAL_BACKUP_FILE):
         with open(LOCAL_BACKUP_FILE, "r", encoding="utf-8") as f:
@@ -98,43 +101,83 @@ rates = data["rates"]
 def calc_taka(pen, stat, khata):
     return (pen * rates["pen"]) + (stat * rates["stationery"]) + (khata * rates["khata"])
 
-def rename_sr(old_name, new_name):
+def add_sr(sr_name):
+    sr_name = sr_name.strip()
+    if not sr_name:
+        return False, "এসআর-এর নাম খালি রাখা যাবে না।"
+    if sr_name in data["srs"]:
+        return False, f"'{sr_name}' ইতিমধ্যে তালিকায় আছেন।"
+    data["srs"].append(sr_name)
+    ensure_sr_keys(data)
+    save_data(data)
+    return True, f"নতুন এসআর '{sr_name}' সফলভাবে যোগ করা হয়েছে!"
+
+def replace_or_delete_sr(old_name, new_name):
     new_name = new_name.strip()
     if not new_name:
-        return False, "নতুন নাম খালি রাখা যাবে না।"
-    if new_name == old_name:
-        return False, "নতুন নাম এবং পুরনো নাম একই।"
-    if new_name in data["srs"]:
-        return False, f"'{new_name}' নামের এসআর ইতিমধ্যে তালিকায় আছে।"
+        return False, "নতুন এসআর-এর নাম লিখুন।"
+    if len(data["srs"]) <= 1 and new_name != old_name:
+        return False, "কমপক্ষে ১ জন এসআর তালিকায় থাকতে হবে।"
 
-    data["srs"] = [new_name if x == old_name else x for x in data["srs"]]
-
-    if old_name in data["monthly_targets"]:
-        data["monthly_targets"][new_name] = data["monthly_targets"].pop(old_name)
-    if old_name in data["daily_targets"]:
-        data["daily_targets"][new_name] = data["daily_targets"].pop(old_name)
-
+    # পুরনো এসআর-এর সব রেকর্ড নতুন এসআর-এর নামে মার্জ/যুক্ত করা
+    merged_count = 0
     for rec in data["records"]:
         if rec.get("sr") == old_name:
             rec["sr"] = new_name
+            merged_count += 1
+
+    old_m = data["monthly_targets"].pop(old_name, {"pen": 15000, "stationery": 10000, "khata": 2.0})
+    old_d = data["daily_targets"].pop(old_name, {"pen": 600, "stationery": 400, "khata": 0.08})
+
+    if new_name in data["srs"]:
+        # নতুন নামটি আগে থেকেই তালিকায় থাকলে পুরনো নামটি শুধু তালিকা থেকে বাদ যাবে
+        data["srs"] = [x for x in data["srs"] if x != old_name]
+    else:
+        # পুরনো নামের জায়গায় নতুন নাম বসবে এবং পুরনো টার্গেট নতুন নামে যাবে
+        data["srs"] = [new_name if x == old_name else x for x in data["srs"]]
+        data["monthly_targets"][new_name] = old_m
+        data["daily_targets"][new_name] = old_d
 
     ensure_sr_keys(data)
     save_data(data)
-    return True, f"'{old_name}' পরিবর্তন করে '{new_name}' করা হয়েছে!"
+    return True, f"'{old_name}'-এর জায়গায় '{new_name}' বসানো হয়েছে এবং {merged_count}টি পুরনো রেকর্ড '{new_name}'-এর সাথে যুক্ত হয়েছে!"
 
+# --- সাইডবার ---
 with st.sidebar:
     st.header("⚙️ সেটিংস ও কাস্টমাইজেশন")
 
-    with st.expander("👤 এসআর-দের নাম পরিবর্তন করুন", expanded=True):
-        old_sr_name = st.selectbox("যে এসআর-এর নাম বদলাবেন", data["srs"], key="rename_old_sr")
-        new_sr_name = st.text_input("নতুন নাম লিখুন", value="", placeholder="যেমন: রাকিব / সাগর", key="rename_new_sr")
-        if st.button("নাম আপডেট করুন", key="btn_rename_sr"):
-            ok, msg = rename_sr(old_sr_name, new_sr_name)
-            if ok:
-                st.success(msg)
-                st.rerun()
-            else:
-                st.warning(msg)
+    with st.expander("👤 এসআর ম্যানেজমেন্ট (অ্যাড / রিপ্লেস ও মার্জ)", expanded=True):
+        sr_mode = st.radio(
+            "অপশন নির্বাচন করুন",
+            ["🔄 ডিলিট করে নতুন এসআর বসান (রেকর্ড যুক্ত হবে)", "➕ নতুন এসআর অ্যাড করুন"],
+            horizontal=False
+        )
+
+        if sr_mode.startswith("🔄"):
+            target_to_remove = st.selectbox("যে এসআর-কে বাদ দেবেন", data["srs"], key="replace_old_sr")
+            replacement_name = st.text_input(
+                "তার জায়গায় যে নতুন এসআর-এর নাম বসবে",
+                value="",
+                placeholder="নতুন এসআর-এর নাম লিখুন",
+                key="replace_new_sr"
+            )
+            st.caption("ℹ️ পুরনো এসআর-এর আগের সব অর্ডার, সেলস ও মেমো তথ্য নতুন এসআর-এর নামের সাথে যুক্ত হয়ে যাবে।")
+            if st.button("✅ ডিলিট ও নতুন এসআর সেট করুন", key="btn_replace_sr", type="primary"):
+                ok, msg = replace_or_delete_sr(target_to_remove, replacement_name)
+                if ok:
+                    st.success(msg)
+                    st.rerun()
+                else:
+                    st.warning(msg)
+        else:
+            add_name = st.text_input("নতুন এসআর-এর নাম", placeholder="যেমন: সাগর / রাকিব", key="add_sr_input")
+            if st.button("এসআর যোগ করুন", key="btn_add_sr", type="primary"):
+                ok, msg = add_sr(add_name)
+                if ok:
+                    st.success(msg)
+                    st.rerun()
+                else:
+                    st.warning(msg)
 
     with st.expander("💰 পণ্যের রেট পরিবর্তন করুন", expanded=False):
         pen_rate = st.number_input("কলম (প্রতি পিস ৳)", value=float(rates["pen"]), step=0.5)
@@ -166,36 +209,51 @@ with st.sidebar:
             st.rerun()
 
     if "gcp_service_account" in st.secrets:
-        st.success("☁️ Google Sheets কানেক্টেড (ডেটা স্থায়ীভাবে সেভ হচ্ছে)")
+        st.success("☁️ Google Sheets কানেক্টেড (৬ মাসের ডেটা স্থায়ীভাবে সেভ হচ্ছে)")
     else:
-        st.info("💡 Google Sheets Secrets যুক্ত করলে ডেটা স্থায়ীভাবে Google Sheet-এ সেভ হবে।")
+        st.warning("⚠️ স্থায়ী ৬ মাসের ডেটার জন্য Streamlit Secrets-এ Google Sheet যুক্ত করুন।")
 
-st.title("📊 ফ্রেশ সেলস ও টার্গেট ট্র্যাকার (TSO ড্যাশবোর্ড)")
-selected_date = st.date_input("তারিখ নির্বাচন করুন", datetime.today())
+# --- মেইন হেডার ---
+st.title(f"📊 ফ্রেশ সেলস ও টার্গেট ট্র্যাকার ({len(data['srs'])} জন এসআর)")
+
+col_d1, col_d2 = st.columns(2)
+selected_date = col_d1.date_input("তারিখ নির্বাচন করুন", datetime.today())
+
+last_6_months = []
+base_d = datetime.today().replace(day=1)
+for i in range(6):
+    y = base_d.year
+    m = base_d.month - i
+    while m <= 0:
+        m += 12
+        y -= 1
+    last_6_months.append(f"{y:04d}-{m:02d}")
+
+selected_month = col_d2.selectbox("মাসিক হিসাব দেখুন (বিগত ৬ মাস)", last_6_months, index=0)
+
 date_str = selected_date.strftime("%Y-%m-%d")
 yesterday_str = (selected_date - timedelta(days=1)).strftime("%Y-%m-%d")
-current_month_prefix = selected_date.strftime("%Y-%m")
 
-tab1, tab2, tab3, tab4 = st.tabs([
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "🏠 মাসিক ও দৈনিক ড্যাশবোর্ড",
     "✍️ অর্ডার ও সেলস এন্ট্রি",
     "👤 একক এসআর রিপোর্ট কার্ড",
-    "📲 দুপুর ও বিকেলের সামারি"
+    "📲 দুপুর ও বিকেলের সামারি",
+    "🗂️ বিগত ৬ মাসের রেকর্ড"
 ])
 
 with tab1:
-    st.subheader(f"সকল এসআর-এর সামগ্রিক হিসাব ({selected_date.strftime('%d %B, %Y')})")
+    st.subheader(f"সকল এসআর-এর হিসাব (মাস: {selected_month} | তারিখ: {date_str})")
 
     summary_rows = []
     total_m_target_tk = 0
     total_m_sales_tk = 0
-    total_d_target_tk = 0
-    total_d_sales_tk = 0
     total_d_order_tk = 0
+    total_d_sales_tk = 0
     total_d_memos = 0
 
     for sr in data["srs"]:
-        m_recs = [r for r in data["records"] if r["sr"] == sr and r["date"].startswith(current_month_prefix) and r["type"] == "sales"]
+        m_recs = [r for r in data["records"] if r["sr"] == sr and r["date"].startswith(selected_month) and r["type"] == "sales"]
         m_pen_s = sum(r["pen"] for r in m_recs)
         m_stat_s = sum(r["stationery"] for r in m_recs)
         m_khata_s = sum(r["khata"] for r in m_recs)
@@ -219,9 +277,8 @@ with tab1:
 
         total_m_target_tk += m_target_tk
         total_m_sales_tk += m_sales_tk
-        total_d_target_tk += d_target_tk
-        total_d_sales_tk += d_sales_tk
         total_d_order_tk += d_order_tk
+        total_d_sales_tk += d_sales_tk
         total_d_memos += d_memos
 
         summary_rows.append({
@@ -242,14 +299,14 @@ with tab1:
     m_total_pct = (total_m_sales_tk / total_m_target_tk * 100) if total_m_target_tk > 0 else 0
     c2.metric("মোট মাসিক সেলস", f"৳ {total_m_sales_tk:,.0f}", f"{m_total_pct:.1f}% অর্জন")
     c3.metric("মোট মাসিক শর্টফল", f"৳ {max(0, total_m_target_tk - total_m_sales_tk):,.0f}", delta_color="inverse")
-    c4.metric("আজকের অর্ডার / সেলস", f"৳ {total_d_order_tk:,.0f} / ৳ {total_d_sales_tk:,.0f}", f"মোট মেমো: {total_d_memos}")
+    c4.metric("নির্বাচিত দিনের অর্ডার / সেলস", f"৳ {total_d_order_tk:,.0f} / ৳ {total_d_sales_tk:,.0f}", f"মোট মেমো: {total_d_memos}")
 
     st.divider()
     df_summary = pd.DataFrame(summary_rows)
     st.dataframe(df_summary, use_container_width=True, hide_index=True)
 
     csv_data = df_summary.to_csv(index=False).encode("utf-8-sig")
-    st.download_button("📥 আজকের রিপোর্ট CSV ডাউনলোড করুন", data=csv_data, file_name=f"fresh_report_{date_str}.csv", mime="text/csv")
+    st.download_button("📥 রিপোর্ট CSV ব্যাকআপ ডাউনলোড করুন", data=csv_data, file_name=f"fresh_report_{selected_month}_{date_str}.csv", mime="text/csv")
 
 with tab2:
     st.subheader("দৈনিক অর্ডার এবং ডেলিভারি সেলস এন্ট্রি")
@@ -314,7 +371,7 @@ with tab3:
 
     d_ord = [r for r in data["records"] if r["sr"] == chosen_sr and r["date"] == date_str and r["type"] == "order"]
     d_sal = [r for r in data["records"] if r["sr"] == chosen_sr and r["date"] == date_str and r["type"] == "sales"]
-    m_sal = [r for r in data["records"] if r["sr"] == chosen_sr and r["date"].startswith(current_month_prefix) and r["type"] == "sales"]
+    m_sal = [r for r in data["records"] if r["sr"] == chosen_sr and r["date"].startswith(selected_month) and r["type"] == "sales"]
 
     dt = data["daily_targets"][chosen_sr]
     mt = data["monthly_targets"][chosen_sr]
@@ -344,7 +401,7 @@ with tab3:
         st.table(df_indiv_d)
 
     with col_b:
-        st.markdown(f"#### 📆 মাসিক হিসাব ({current_month_prefix})")
+        st.markdown(f"#### 📆 মাসিক হিসাব ({selected_month})")
         m_pen_s = sum(r["pen"] for r in m_sal)
         m_stat_s = sum(r["stationery"] for r in m_sal)
         m_khata_s = sum(r["khata"] for r in m_sal)
@@ -399,3 +456,15 @@ with tab4:
         eve_lines.append(f"*মোট আজকের অর্ডার: ৳{tot_e_ord:,.0f}*")
         eve_lines.append(f"*মোট মেমো: {tot_e_memo}টি*")
         st.text_area("কপি করে হোয়াটসঅ্যাপে দিন:", value="\n".join(eve_lines), height=280)
+
+with tab5:
+    st.subheader("🗂️ বিগত ৬ মাসের এন্ট্রি লগ")
+    six_month_recs = [r for r in data["records"] if r.get("date", "")[:7] in last_6_months]
+    if six_month_recs:
+        df_hist = pd.DataFrame(six_month_recs)
+        df_hist["টাকা (৳)"] = df_hist.apply(lambda row: round(calc_taka(row["pen"], row["stationery"], row["khata"]), 2), axis=1)
+        st.dataframe(df_hist, use_container_width=True, hide_index=True)
+        hist_csv = df_hist.to_csv(index=False).encode("utf-8-sig")
+        st.download_button("📥 বিগত ৬ মাসের সম্পূর্ণ ডেটা CSV ডাউনলোড করুন", data=hist_csv, file_name="fresh_6_months_history.csv", mime="text/csv")
+    else:
+        st.info("এখনো কোনো রেকর্ড এন্ট্রি করা হয়নি।")
