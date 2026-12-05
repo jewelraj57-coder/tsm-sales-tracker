@@ -8,25 +8,44 @@ from google.oauth2.service_account import Credentials
 
 st.set_page_config(page_title="ফ্রেশ সেলস ও টার্গেট ট্র্যাকার", page_icon="📊", layout="wide")
 
-# --- কাস্টম CSS (কম্প্যাক্ট ইনপুট বক্স ও আকর্ষণীয় টেবিল ডিজাইনের জন্য) ---
+# --- কম্প্যাক্ট ও আকর্ষণীয় CSS ---
 st.markdown(
     """
 <style>
     .stNumberInput input, .stTextInput input, .stSelectbox div[data-baseweb="select"] {
-        padding-top: 4px !important;
-        padding-bottom: 4px !important;
-        font-size: 14px !important;
+        padding-top: 3px !important;
+        padding-bottom: 3px !important;
+        font-size: 13px !important;
+        min-height: 34px !important;
     }
     div[data-testid="stMetric"] {
         background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
         border: 1px solid #cbd5e1;
-        padding: 10px 14px;
-        border-radius: 10px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        border-left: 4px solid #1e3a8a;
+        padding: 8px 10px !important;
+        border-radius: 8px !important;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+    div[data-testid="stMetricLabel"] {
+        font-size: 11.5px !important;
+        color: #475569 !important;
+        font-weight: 600 !important;
+        margin-bottom: 2px !important;
+    }
+    div[data-testid="stMetricValue"] {
+        font-size: 16px !important;
+        font-weight: 700 !important;
+        color: #0f172a !important;
+        line-height: 1.2 !important;
+    }
+    div[data-testid="stMetricDelta"] {
+        font-size: 11px !important;
+        line-height: 1.15 !important;
     }
     .table-wrapper {
         width: 100%;
         overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
         border-radius: 10px;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
         border: 1px solid #cbd5e1;
@@ -65,13 +84,21 @@ st.markdown(
         background-color: #eff6ff;
         transition: 0.15s ease-in-out;
     }
-    .fresh-table td.sr-col {
+    .fresh-table td.sr-col, .fresh-table th.sr-col-head {
         text-align: left;
         font-weight: 700;
-        color: #0f172a;
-        background-color: #f1f5f9;
         position: sticky;
         left: 0;
+        z-index: 2;
+    }
+    .fresh-table td.sr-col {
+        color: #0f172a;
+        background-color: #f1f5f9;
+        box-shadow: 2px 0 4px rgba(0,0,0,0.05);
+    }
+    .fresh-table th.sr-col-head {
+        background: #0f172a;
+        color: #ffffff;
     }
     .fresh-table tfoot tr {
         background-color: #fef3c7;
@@ -121,6 +148,57 @@ st.markdown(
     .grand-txt {
         color: #4338ca;
         font-weight: 700;
+    }
+
+    @media (max-width: 768px) {
+        .block-container {
+            padding-top: 1rem !important;
+            padding-left: 0.55rem !important;
+            padding-right: 0.55rem !important;
+            padding-bottom: 1.5rem !important;
+        }
+        h1 {
+            font-size: 1.2rem !important;
+            line-height: 1.25 !important;
+            margin-bottom: 0.4rem !important;
+        }
+        h2, h3, .stSubheader {
+            font-size: 0.98rem !important;
+            margin-top: 0.3rem !important;
+            margin-bottom: 0.4rem !important;
+        }
+        div[data-testid="stMetric"] {
+            padding: 6px 8px !important;
+            margin-bottom: 4px !important;
+        }
+        div[data-testid="stMetricLabel"] {
+            font-size: 10.5px !important;
+        }
+        div[data-testid="stMetricValue"] {
+            font-size: 13.5px !important;
+        }
+        div[data-testid="stMetricDelta"] {
+            font-size: 10px !important;
+        }
+        .fresh-table {
+            font-size: 11px;
+        }
+        .fresh-table th {
+            padding: 6px 6px;
+            font-size: 10.5px;
+        }
+        .fresh-table td, .fresh-table tfoot td {
+            padding: 5px 6px;
+        }
+        .badge-good, .badge-mid, .badge-low {
+            font-size: 10px;
+            padding: 1px 5px;
+        }
+        button[data-baseweb="tab"] {
+            padding-left: 7px !important;
+            padding-right: 7px !important;
+            font-size: 11.5px !important;
+        }
     }
 </style>
 """,
@@ -370,11 +448,11 @@ date_str = selected_date.strftime("%Y-%m-%d")
 yesterday_str = (selected_date - timedelta(days=1)).strftime("%Y-%m-%d")
 
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
-    "🏠 মাসিক ও দৈনিক ড্যাশবোর্ড",
-    "✍️ অর্ডার ও সেলস এন্ট্রি",
-    "👤 একক এসআর রিপোর্ট কার্ড",
-    "📲 দুপুর ও বিকেলের সামারি",
-    "🗂️ বিগত ৬ মাসের রেকর্ড",
+    "🏠 ড্যাশবোর্ড",
+    "✍️ এন্ট্রি",
+    "👤 এসআর কার্ড",
+    "📲 সামারি",
+    "🗂️ ৬ মাসের লগ",
 ])
 
 with tab1:
@@ -465,18 +543,23 @@ with tab1:
     tot_d_ach = (total_d_sales_tk / total_d_target_tk * 100) if total_d_target_tk > 0 else 0
     tot_m_ach = (total_m_sales_tk / total_m_target_tk * 100) if total_m_target_tk > 0 else 0
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("মোট মাসিক টার্গেট", f"৳ {total_m_target_tk:,.0f}")
-    c2.metric("মোট মাসিক সেলস", f"৳ {total_m_sales_tk:,.0f}", f"{tot_m_ach:.1f}% অর্জন")
-    c3.metric("মোট মাসিক শর্টফল", f"৳ {total_m_shortfall_tk:,.0f}", delta_color="inverse")
-    c4.metric("আজকের অর্ডার / সেলস", f"৳ {total_d_order_tk:,.0f} / ৳ {total_d_sales_tk:,.0f}", f"মেমো: {total_d_memos} টি")
+    # ২×২ কম্প্যাক্ট মেট্রিক গ্রিড (মোবাইলে পাশাপাশি ২টা করে ছোট বক্স দেখাবে)
+    r1_c1, r1_c2 = st.columns(2)
+    r1_c1.metric("মোট মাসিক টার্গেট", f"৳ {total_m_target_tk:,.0f}")
+    r1_c2.metric("মোট মাসিক সেলস", f"৳ {total_m_sales_tk:,.0f}", f"{tot_m_ach:.1f}% অর্জন")
+
+    r2_c1, r2_c2 = st.columns(2)
+    r2_c1.metric("মোট মাসিক শর্টফল", f"৳ {total_m_shortfall_tk:,.0f}", delta_color="inverse")
+    r2_c2.metric("আজকের অর্ডার / সেলস", f"৳ {total_d_order_tk:,.0f} / ৳ {total_d_sales_tk:,.0f}", f"মেমো: {total_d_memos} টি")
+
+    st.caption("📱 মোবাইলে সব কলাম দেখতে টেবিলের ভেতরে ডানে-বামে সোয়াইপ করুন।")
 
     rows_joined = "".join(html_rows)
     table_html = (
         f'<div class="table-wrapper">'
         f'<table class="fresh-table">'
         f"<thead><tr>"
-        f'<th style="text-align:left;">এসআর নাম</th>'
+        f'<th class="sr-col-head">এসআর নাম</th>'
         f"<th>দৈনিক টার্গেট</th>"
         f"<th>আজকের অর্ডার</th>"
         f"<th>আজকের সেলস</th>"
@@ -491,7 +574,7 @@ with tab1:
         f"</tr></thead>"
         f"<tbody>{rows_joined}</tbody>"
         f"<tfoot><tr>"
-        f'<td style="text-align:left;">সর্বমোট ({len(data["srs"])} জন)</td>'
+        f'<td class="sr-col">সর্বমোট ({len(data["srs"])} জন)</td>'
         f"<td>৳ {total_d_target_tk:,.0f}</td>"
         f"<td>৳ {total_d_order_tk:,.0f}</td>"
         f"<td>৳ {total_d_sales_tk:,.0f}</td>"
