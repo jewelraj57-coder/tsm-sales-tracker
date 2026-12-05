@@ -12,10 +12,9 @@ LOCAL_BACKUP_FILE = "sales_data.json"
 
 DEFAULT_DATA = {
     "rates": {"pen": 5.0, "stationery": 4.0, "khata": 200000.0},
-    "srs": ["আল-আমিন", "নাজমুল", "তাইজুল", "কামরুল", "মোয়াজ্জেম", "মামুন"],
+    "srs": ["আল-আমিন",  "তাইজুল", "কামরুল", "মোয়াজ্জেম", "মামুন"],
     "monthly_targets": {
         "আল-আমিন": {"pen": 20000, "stationery": 15000, "khata": 2.5},
-        "নাজমুল": {"pen": 18000, "stationery": 12000, "khata": 2.0},
         "তাইজুল": {"pen": 22000, "stationery": 16000, "khata": 3.0},
         "কামরুল": {"pen": 15000, "stationery": 10000, "khata": 1.8},
         "মোয়াজ্জেম": {"pen": 19000, "stationery": 14000, "khata": 2.2},
@@ -23,7 +22,6 @@ DEFAULT_DATA = {
     },
     "daily_targets": {
         "আল-আমিন": {"pen": 800, "stationery": 600, "khata": 0.10},
-        "নাজমুল": {"pen": 700, "stationery": 500, "khata": 0.08},
         "তাইজুল": {"pen": 850, "stationery": 650, "khata": 0.12},
         "কামরুল": {"pen": 600, "stationery": 400, "khata": 0.07},
         "মোয়াজ্জেম": {"pen": 750, "stationery": 550, "khata": 0.09},
