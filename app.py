@@ -8,40 +8,77 @@ from google.oauth2.service_account import Credentials
 
 st.set_page_config(page_title="ফ্রেশ সেলস ও টার্গেট ট্র্যাকার", page_icon="📊", layout="wide")
 
-# --- কম্প্যাক্ট ও আকর্ষণীয় CSS ---
+# --- ছোট, চ্যাপ্টা ও আকর্ষণীয় বক্স এবং রেসপন্সিভ CSS ---
 st.markdown(
     """
 <style>
     .stNumberInput input, .stTextInput input, .stSelectbox div[data-baseweb="select"] {
-        padding-top: 3px !important;
-        padding-bottom: 3px !important;
+        padding-top: 2px !important;
+        padding-bottom: 2px !important;
         font-size: 13px !important;
-        min-height: 34px !important;
+        min-height: 32px !important;
     }
-    div[data-testid="stMetric"] {
-        background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+    /* ৪টি ছোট ও কম উচ্চতার KPI বক্স গ্রিড */
+    .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        margin-top: 6px;
+        margin-bottom: 10px;
+    }
+    .kpi-box {
+        background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%);
         border: 1px solid #cbd5e1;
-        border-left: 4px solid #1e3a8a;
-        padding: 8px 10px !important;
-        border-radius: 8px !important;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        border-top: 3px solid #1e3a8a;
+        border-radius: 8px;
+        padding: 7px 9px;
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        min-width: 0;
     }
-    div[data-testid="stMetricLabel"] {
-        font-size: 11.5px !important;
-        color: #475569 !important;
-        font-weight: 600 !important;
-        margin-bottom: 2px !important;
+    .kpi-box.sales-box {
+        border-top-color: #15803d;
+        background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%);
     }
-    div[data-testid="stMetricValue"] {
-        font-size: 16px !important;
-        font-weight: 700 !important;
-        color: #0f172a !important;
-        line-height: 1.2 !important;
+    .kpi-box.short-box {
+        border-top-color: #dc2626;
+        background: linear-gradient(135deg, #ffffff 0%, #fef2f2 100%);
     }
-    div[data-testid="stMetricDelta"] {
-        font-size: 11px !important;
-        line-height: 1.15 !important;
+    .kpi-box.today-box {
+        border-top-color: #0369a1;
+        background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
     }
+    .kpi-title {
+        font-size: 11px;
+        font-weight: 600;
+        color: #475569;
+        margin-bottom: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .kpi-val {
+        font-size: 14.5px;
+        font-weight: 700;
+        color: #0f172a;
+        line-height: 1.2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .kpi-sub {
+        font-size: 10.5px;
+        font-weight: 600;
+        color: #334155;
+        margin-top: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .kpi-sub.good { color: #15803d; }
+    .kpi-sub.bad { color: #dc2626; }
+    .kpi-sub.info { color: #0369a1; }
+
+    /* রেসপন্সিভ টেবিল র‍্যাপার */
     .table-wrapper {
         width: 100%;
         overflow-x: auto;
@@ -49,7 +86,7 @@ st.markdown(
         border-radius: 10px;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
         border: 1px solid #cbd5e1;
-        margin-top: 8px;
+        margin-top: 6px;
         margin-bottom: 14px;
     }
     .fresh-table {
@@ -66,13 +103,13 @@ st.markdown(
         font-weight: 600;
     }
     .fresh-table th {
-        padding: 9px 10px;
+        padding: 8px 9px;
         border-right: 1px solid rgba(255,255,255,0.15);
         text-align: center;
-        font-size: 12.5px;
+        font-size: 12px;
     }
     .fresh-table td {
-        padding: 7px 10px;
+        padding: 6px 9px;
         border-bottom: 1px solid #e2e8f0;
         border-right: 1px solid #f1f5f9;
         color: #1e293b;
@@ -106,79 +143,72 @@ st.markdown(
         border-top: 2px solid #f59e0b;
     }
     .fresh-table tfoot td {
-        padding: 9px 10px;
+        padding: 8px 9px;
         color: #78350f;
     }
     .badge-good {
         background-color: #dcfce7;
         color: #166534;
-        padding: 2px 7px;
-        border-radius: 12px;
+        padding: 2px 6px;
+        border-radius: 10px;
         font-weight: 700;
-        font-size: 12px;
+        font-size: 11.5px;
     }
     .badge-mid {
         background-color: #fef9c3;
         color: #854d0e;
-        padding: 2px 7px;
-        border-radius: 12px;
+        padding: 2px 6px;
+        border-radius: 10px;
         font-weight: 700;
-        font-size: 12px;
+        font-size: 11.5px;
     }
     .badge-low {
         background-color: #fee2e2;
         color: #991b1b;
-        padding: 2px 7px;
-        border-radius: 12px;
+        padding: 2px 6px;
+        border-radius: 10px;
         font-weight: 700;
-        font-size: 12px;
+        font-size: 11.5px;
     }
-    .shortfall-txt {
-        color: #dc2626;
-        font-weight: 600;
-    }
-    .order-txt {
-        color: #0369a1;
-        font-weight: 600;
-    }
-    .sales-txt {
-        color: #15803d;
-        font-weight: 600;
-    }
-    .grand-txt {
-        color: #4338ca;
-        font-weight: 700;
-    }
+    .shortfall-txt { color: #dc2626; font-weight: 600; }
+    .order-txt { color: #0369a1; font-weight: 600; }
+    .sales-txt { color: #15803d; font-weight: 600; }
+    .grand-txt { color: #4338ca; font-weight: 700; }
 
+    /* মোবাইল স্ক্রিনে ২×২ ছোট ও কম উচ্চতার বক্স */
     @media (max-width: 768px) {
         .block-container {
-            padding-top: 1rem !important;
-            padding-left: 0.55rem !important;
-            padding-right: 0.55rem !important;
-            padding-bottom: 1.5rem !important;
+            padding-top: 0.9rem !important;
+            padding-left: 0.5rem !important;
+            padding-right: 0.5rem !important;
+            padding-bottom: 1.2rem !important;
         }
         h1 {
-            font-size: 1.2rem !important;
+            font-size: 1.15rem !important;
             line-height: 1.25 !important;
-            margin-bottom: 0.4rem !important;
+            margin-bottom: 0.35rem !important;
         }
         h2, h3, .stSubheader {
-            font-size: 0.98rem !important;
-            margin-top: 0.3rem !important;
-            margin-bottom: 0.4rem !important;
+            font-size: 0.95rem !important;
+            margin-top: 0.25rem !important;
+            margin-bottom: 0.35rem !important;
         }
-        div[data-testid="stMetric"] {
-            padding: 6px 8px !important;
-            margin-bottom: 4px !important;
+        .kpi-grid {
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
         }
-        div[data-testid="stMetricLabel"] {
-            font-size: 10.5px !important;
+        .kpi-box {
+            padding: 5px 7px;
+            border-radius: 7px;
         }
-        div[data-testid="stMetricValue"] {
-            font-size: 13.5px !important;
+        .kpi-title {
+            font-size: 10px;
         }
-        div[data-testid="stMetricDelta"] {
-            font-size: 10px !important;
+        .kpi-val {
+            font-size: 12.5px;
+        }
+        .kpi-sub {
+            font-size: 9.5px;
         }
         .fresh-table {
             font-size: 11px;
@@ -195,9 +225,9 @@ st.markdown(
             padding: 1px 5px;
         }
         button[data-baseweb="tab"] {
-            padding-left: 7px !important;
-            padding-right: 7px !important;
-            font-size: 11.5px !important;
+            padding-left: 6px !important;
+            padding-right: 6px !important;
+            font-size: 11px !important;
         }
     }
 </style>
@@ -456,7 +486,7 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
 ])
 
 with tab1:
-    st.subheader(f"সকল এসআর-এর হিসাব (মাস: {selected_month} | তারিখ: {date_str})")
+    st.subheader(f"সকল এসআর-এর হিসাব ({selected_month} | {date_str})")
 
     summary_rows = []
     html_rows = []
@@ -543,14 +573,16 @@ with tab1:
     tot_d_ach = (total_d_sales_tk / total_d_target_tk * 100) if total_d_target_tk > 0 else 0
     tot_m_ach = (total_m_sales_tk / total_m_target_tk * 100) if total_m_target_tk > 0 else 0
 
-    # ২×২ কম্প্যাক্ট মেট্রিক গ্রিড (মোবাইলে পাশাপাশি ২টা করে ছোট বক্স দেখাবে)
-    r1_c1, r1_c2 = st.columns(2)
-    r1_c1.metric("মোট মাসিক টার্গেট", f"৳ {total_m_target_tk:,.0f}")
-    r1_c2.metric("মোট মাসিক সেলস", f"৳ {total_m_sales_tk:,.0f}", f"{tot_m_ach:.1f}% অর্জন")
-
-    r2_c1, r2_c2 = st.columns(2)
-    r2_c1.metric("মোট মাসিক শর্টফল", f"৳ {total_m_shortfall_tk:,.0f}", delta_color="inverse")
-    r2_c2.metric("আজকের অর্ডার / সেলস", f"৳ {total_d_order_tk:,.0f} / ৳ {total_d_sales_tk:,.0f}", f"মেমো: {total_d_memos} টি")
+    # ৪টি ছোট ও কম উচ্চতার বক্স
+    kpi_html = (
+        f'<div class="kpi-grid">'
+        f'<div class="kpi-box"><div class="kpi-title">মোট মাসিক টার্গেট</div><div class="kpi-val">৳ {total_m_target_tk:,.0f}</div><div class="kpi-sub">{len(data["srs"])} জন এসআর</div></div>'
+        f'<div class="kpi-box sales-box"><div class="kpi-title">মোট মাসিক সেলস</div><div class="kpi-val">৳ {total_m_sales_tk:,.0f}</div><div class="kpi-sub good">↑ {tot_m_ach:.1f}% অর্জন</div></div>'
+        f'<div class="kpi-box short-box"><div class="kpi-title">মোট মাসিক শর্টফল</div><div class="kpi-val">৳ {total_m_shortfall_tk:,.0f}</div><div class="kpi-sub bad">বাকি টার্গেট</div></div>'
+        f'<div class="kpi-box today-box"><div class="kpi-title">আজকের অর্ডার / সেলস</div><div class="kpi-val">৳ {total_d_order_tk:,.0f} / ৳ {total_d_sales_tk:,.0f}</div><div class="kpi-sub info">মেমো: {total_d_memos} টি</div></div>'
+        f'</div>'
+    )
+    st.markdown(kpi_html, unsafe_allow_html=True)
 
     st.caption("📱 মোবাইলে সব কলাম দেখতে টেবিলের ভেতরে ডানে-বামে সোয়াইপ করুন।")
 
